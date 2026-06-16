@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Planner Semanal</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@700;800&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f5f4f0;
+      --surface:  #ffffff;
+      --border:   #e4e2db;
+
+      /* category colors */
+      --c-study:   #4f46e5;
+      --c-study-l: #ede9fe;
+      --c-home:    #059669;
+      --c-home-l:  #d1fae5;
+      --c-rest:    #d97706;
+      --c-rest-l:  #fef3c7;
+      --c-routine: #db2777;
+      --c-routine-l: #fce7f3;
+
+      --text:  #1c1917;
+      --muted: #78716c;
+      --done-text: #a8a29e;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      padding: 28px 16px 56px;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      max-width: 700px;
+      margin: 0 auto 28px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .header-left h1 {
+      font-family: 'Sora', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--text);
+    }
+    .header-left p {
+      margin-top: 4px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .week-badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 14px;
+      white-space: nowrap;
+    }
+
+    /* ── GLOBAL PROGRESS ── */
+    .global-progress {
+      max-width: 700px;
+      margin: 0 auto 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .gp-ring {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+    }
+    .gp-ring svg { transform: rotate(-90deg); }
+    .gp-ring circle { fill: none; stroke-width: 5; stroke-linecap: round; }
+    .gp-track { stroke: #e4e2db; }
+    .gp-fill  { stroke: var(--c-study); stroke-dasharray: 138; stroke-dashoffset: 138; transition: stroke-dashoffset 0.5s ease; }
+    .gp-pct {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Sora', sans-serif;
+      font-size: 0.78rem; font-weight: 800;
+      color: var(--text);
+    }
+    .gp-info { flex: 1; }
+    .gp-info strong { display: block; font-size: 0.92rem; font-weight: 600; }
+    .gp-info span { font-size: 0.8rem; color: var(--muted); }
+    .reset-btn {
+      font-size: 0.75rem; font-weight: 600;
+      color: var(--muted);
+      background: none; border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 12px; cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .reset-btn:hover { background: #f0ede8; color: var(--text); }
+
+    /* ── TABS ── */
+    .tabs {
+      max-width: 700px;
+      margin: 0 auto 20px;
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .tab-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 16px;
+      border-radius: 99px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      font-size: 0.82rem; font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .tab-btn .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: currentColor; opacity: 0.4;
+      transition: opacity 0.18s;
+    }
+    .tab-btn.active { color: var(--surface); border-color: transparent; }
+    .tab-btn.active .dot { opacity: 1; background: white; }
+    .tab-btn[data-tab="study"].active   { background: var(--c-study); }
+    .tab-btn[data-tab="home"].active    { background: var(--c-home); }
+    .tab-btn[data-tab="rest"].active    { background: var(--c-rest); }
+    .tab-btn[data-tab="routine"].active { background: var(--c-routine); }
+
+    /* mini badge on tab */
+    .tab-count {
+      font-size: 0.7rem; font-weight: 700;
+      background: rgba(0,0,0,0.08);
+      border-radius: 99px;
+      padding: 1px 6px;
+    }
+    .tab-btn.active .tab-count { background: rgba(255,255,255,0.25); }
+
+    /* ── PANELS ── */
+    .panel { display: none; max-width: 700px; margin: 0 auto; }
+    .panel.active { display: block; }
+
+    /* ── SECTION CARD ── */
+    .sec-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .sec-head {
+      display: flex; align-items: center; gap: 10px;
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sec-icon { font-size: 1.1rem; flex-shrink: 0; }
+    .sec-title { font-weight: 700; font-size: 0.88rem; flex: 1; }
+    .sec-mini-bar {
+      width: 64px; height: 5px; border-radius: 99px;
+      background: var(--border); overflow: hidden;
+    }
+    .sec-mini-fill { height: 100%; border-radius: 99px; width: 0%; transition: width 0.4s ease; }
+    [data-cat="study"] .sec-mini-fill  { background: var(--c-study); }
+    [data-cat="home"] .sec-mini-fill   { background: var(--c-home); }
+    [data-cat="rest"] .sec-mini-fill   { background: var(--c-rest); }
+    [data-cat="routine"] .sec-mini-fill { background: var(--c-routine); }
+
+    .sec-items { padding: 8px 18px 14px; display: flex; flex-direction: column; gap: 2px; }
+
+    /* ── ITEM ── */
+    .item {
+      display: flex; align-items: flex-start; gap: 11px;
+      padding: 8px 6px; border-radius: 8px; cursor: pointer;
+      transition: background 0.12s;
+    }
+    .item:hover { background: #f9f8f6; }
+    .chk {
+      width: 19px; height: 19px; border-radius: 5px;
+      border: 1.8px solid #c8c4bc; flex-shrink: 0; margin-top: 1px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.16s, border-color 0.16s;
+    }
+    .chk svg { opacity: 0; transform: scale(0.4); transition: opacity 0.16s, transform 0.16s; }
+    .item.done .chk svg { opacity: 1; transform: scale(1); }
+
+    [data-cat="study"]  .item.done .chk { background: var(--c-study);  border-color: var(--c-study);  }
+    [data-cat="home"]   .item.done .chk { background: var(--c-home);   border-color: var(--c-home);   }
+    [data-cat="rest"]   .item.done .chk { background: var(--c-rest);   border-color: var(--c-rest);   }
+    [data-cat="routine"].item.done .chk { background: var(--c-routine);border-color: var(--c-routine);}
+
+    .item-body { flex: 1; }
+    .item-label {
+      font-size: 0.86rem; line-height: 1.5;
+      transition: color 0.16s;
+    }
+    .item.done .item-label { color: var(--done-text); text-decoration: line-through; }
+    .item-tag {
+      display: inline-block;
+      font-size: 0.7rem; font-weight: 600;
+      border-radius: 99px; padding: 1px 8px; margin-top: 3px;
+    }
+    [data-cat="study"]  .item-tag { background: var(--c-study-l);   color: var(--c-study);  }
+    [data-cat="home"]   .item-tag { background: var(--c-home-l);    color: var(--c-home);   }
+    [data-cat="rest"]   .item-tag { background: var(--c-rest-l);    color: var(--c-rest);   }
+    [data-cat="routine"].item-tag { background: var(--c-routine-l); color: var(--c-routine);}
+
+    /* ── ROUTINE TIMELINE ── */
+    .timeline { padding: 10px 18px 16px; display: flex; flex-direction: column; gap: 0; }
+    .tl-item {
+      display: flex; align-items: flex-start; gap: 14px;
+      position: relative; padding-bottom: 20px; cursor: pointer;
+    }
+    .tl-item:last-child { padding-bottom: 0; }
+    .tl-left { display: flex; flex-direction: column; align-items: center; gap: 0; flex-shrink: 0; }
+    .tl-dot {
+      width: 30px; height: 30px; border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; flex-shrink: 0;
+      transition: background 0.16s, border-color 0.16s;
+      z-index: 1;
+    }
+    .tl-item.done .tl-dot {
+      background: var(--c-routine-l);
+      border-color: var(--c-routine);
+    }
+    .tl-line {
+      width: 2px; flex: 1; background: var(--border);
+      margin-top: 2px; min-height: 20px;
+    }
+    .tl-item:last-child .tl-line { display: none; }
+    .tl-right { flex: 1; padding-top: 4px; }
+    .tl-time {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em;
+      color: var(--c-routine); margin-bottom: 1px;
+    }
+    .tl-item.done .tl-time { color: var(--done-text); }
+    .tl-text {
+      font-size: 0.85rem; line-height: 1.45; color: var(--text);
+      transition: color 0.16s;
+    }
+    .tl-item.done .tl-text { color: var(--done-text); text-decoration: line-through; }
+
+    /* ── MARKET LIST INPUT ── */
+    .add-row {
+      display: flex; gap: 8px; padding: 0 18px 14px;
+    }
+    .add-input {
+      flex: 1; font-family: 'Inter', sans-serif;
+      font-size: 0.85rem; padding: 8px 12px;
+      border: 1.5px solid var(--border); border-radius: 8px;
+      background: var(--bg); color: var(--text);
+      outline: none; transition: border-color 0.15s;
+    }
+    .add-input:focus { border-color: var(--c-home); }
+    .add-input::placeholder { color: var(--done-text); }
+    .add-btn {
+      padding: 8px 14px; border-radius: 8px; border: none;
+      background: var(--c-home); color: white;
+      font-size: 1rem; font-weight: 700; cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .add-btn:hover { opacity: 0.85; }
+
+    /* ── MOTIVATIONAL FOOTER ── */
+    .motive {
+      max-width: 700px; margin: 8px auto 0;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 20px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .motive-icon { font-size: 1.3rem; flex-shrink: 0; }
+    .motive-text { font-size: 0.82rem; color: var(--muted); line-height: 1.55; }
+    .motive-text strong { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <h1>Planner Semanal</h1>
+    <p id="week-range">Carregando semana...</p>
+  </div>
+  <span class="week-badge" id="today-badge">Hoje: —</span>
+</div>
+
+<!-- GLOBAL PROGRESS -->
+<div class="global-progress">
+  <div class="gp-ring">
+    <svg width="52" height="52" viewBox="0 0 52 52">
+      <circle class="gp-track" cx="26" cy="26" r="22"/>
+      <circle class="gp-fill" id="gp-fill" cx="26" cy="26" r="22"/>
+    </svg>
+    <div class="gp-pct" id="gp-pct">0%</div>
+  </div>
+  <div class="gp-info">
+    <strong id="gp-label">Nenhuma tarefa concluída ainda</strong>
+    <span id="gp-sub">Marque os itens conforme avança no dia</span>
+  </div>
+  <button class="reset-btn" onclick="resetAll()">Resetar</button>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab-btn active" data-tab="study"   onclick="switchTab('study')">
+    <span class="dot"></span> 📚 Estudos <span class="tab-count" id="tc-study">0/0</span>
+  </button>
+  <button class="tab-btn" data-tab="home"    onclick="switchTab('home')">
+    <span class="dot"></span> 🛒 Casa &amp; Compras <span class="tab-count" id="tc-home">0/0</span>
+  </button>
+  <button class="tab-btn" data-tab="rest"    onclick="switchTab('rest')">
+    <span class="dot"></span> 🌿 Descanso &amp; Lazer <span class="tab-count" id="tc-rest">0/0</span>
+  </button>
+  <button class="tab-btn" data-tab="routine" onclick="switchTab('routine')">
+    <span class="dot"></span> ⏰ Rotina Diária <span class="tab-count" id="tc-routine">0/0</span>
+  </button>
+</div>
+
+<!-- ══════════ PANEL: ESTUDOS ══════════ -->
+<div class="panel active" id="panel-study">
+
+  <div class="sec-card" data-cat="study">
+    <div class="sec-head">
+      <span class="sec-icon">📖</span>
+      <span class="sec-title">Aula da Semana &amp; Adiantamento</span>
+      <div class="sec-mini-bar"><div class="sec-mini-fill"></div></div>
+    </div>
+    <div class="sec-items">
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Assistir à aula da semana</span><span class="item-tag">fixo</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Fazer o adiantamento sem atrasar conteúdo</span><span class="item-tag">fixo</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Checar assuntos prevalentes no MEDSoft</span><span class="item-tag">fixo</span></span></label>
+    </div>
+  </div>
+
+  <div class="sec-card" data-cat="study">
+    <div class="sec-head">
+      <span class="sec-icon">✏️</span>
+      <span class="sec-title">Questões &amp; Simulado</span>
+      <div class="sec-mini-bar"><div class="sec-mini-fill"></div></div>
+    </div>
+    <div class="sec-items">
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Resolver questões de primeiro contato após as aulas</span><span class="item-tag">diário</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Encaixar o Simulado 3 no cronograma</span><span class="item-tag">semana</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Realizar e analisar o resultado do Simulado 3</span><span class="item-tag">semana</span></span></label>
+    </div>
+  </div>
+
+  <div class="sec-card" data-cat="study">
+    <div class="sec-head">
+      <span class="sec-icon">🔁</span>
+      <span class="sec-title">Revisões — MedPlanner / Mentoria</span>
+      <div class="sec-mini-bar"><div class="sec-mini-fill"></div></div>
+    </div>
+    <div class="sec-items">
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">30 min de revisão — segunda</span><span class="item-tag">seg</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">30 min de revisão — terça</span><span class="item-tag">ter</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">30 min de revisão — quarta</span><span class="item-tag">qua</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">30 min de revisão — quinta</span><span class="item-tag">qui</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Verificar aviso da mentoria: "Monte seu treino"</span><span class="item-tag">semana</span></span></label>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════ PANEL: CASA & COMPRAS ══════════ -->
+<div class="panel" id="panel-home">
+
+  <div class="sec-card" data-cat="home">
+    <div class="sec-head">
+      <span class="sec-icon">🛒</span>
+      <span class="sec-title">Lista do Supermercado</span>
+      <div class="sec-mini-bar"><div class="sec-mini-fill"></div></div>
+    </div>
+    <div class="sec-items" id="market-list">
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Frutas e verduras da semana</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Proteínas (frango, ovos, atum)</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Café, achocolatado e snacks de estudo</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Itens de limpeza / higiene</span></span></label>
+    </div>
+    <div class="add-row">
+      <input class="add-input" id="market-input" type="text" placeholder="Adicionar item à lista..."/>
+      <button class="add-btn" onclick="addMarketItem()">+</button>
+    </div>
+  </div>
+
+  <div class="sec-card" data-cat="home">
+    <div class="sec-head">
+      <span class="sec-icon">🏠</span>
+      <span class="sec-title">Tarefas de Casa</span>
+      <div class="sec-mini-bar"><div class="sec-mini-fill"></div></div>
+    </div>
+    <div class="sec-items">
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Organizar o espaço de estudos</span><span class="item-tag">semana</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Lavar / separar roupas</span><span class="item-tag">semana</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Faxina geral / limpeza rápida</span><span class="item-tag">semana</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Pagar contas / boletos da semana</span><span class="item-tag">financeiro</span></span></label>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════ PANEL: DESCANSO & LAZER ══════════ -->
+<div class="panel" id="panel-rest">
+
+  <div class="sec-card" data-cat="rest">
+    <div class="sec-head">
+      <span class="sec-icon">😴</span>
+      <span class="sec-title">Descanso — Sono &amp; Corpo</span>
+      <div class="sec-mini-bar"><div class="sec-mini-fill"></div></div>
+    </div>
+    <div class="sec-items">
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Dormir 7–8 h (apagar tela até meia-noite)</span><span class="item-tag">diário</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Pausa ativa no meio do dia (15–20 min)</span><span class="item-tag">diário</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Exercício físico — pelo menos 3× na semana</span><span class="item-tag">3× semana</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Hidratação: beber água ao longo do dia</span><span class="item-tag">diário</span></span></label>
+    </div>
+  </div>
+
+  <div class="sec-card" data-cat="rest">
+    <div class="sec-head">
+      <span class="sec-icon">🎮</span>
+      <span class="sec-title">Lazer — Recarregar a Mente</span>
+      <div class="sec-mini-bar"><div class="sec-mini-fill"></div></div>
+    </div>
+    <div class="sec-items">
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Assistir ao jogo de sexta 🏟️</span><span class="item-tag">sexta</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Série / filme / música no fim do dia (máx. 1 h)</span><span class="item-tag">noite</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Momento social — amigos / família no fim de semana</span><span class="item-tag">fim de semana</span></span></label>
+      <label class="item"><span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">Hobby livre: passear, cozinhar, desenhar…</span><span class="item-tag">fim de semana</span></span></label>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════ PANEL: ROTINA DIÁRIA ══════════ -->
+<div class="panel" id="panel-routine">
+
+  <div class="sec-card" data-cat="routine">
+    <div class="sec-head">
+      <span class="sec-icon">☀️</span>
+      <span class="sec-title">Rotina Diária Sugerida</span>
+      <div class="sec-mini-bar"><div class="sec-mini-fill"></div></div>
+    </div>
+    <div class="timeline" data-cat="routine">
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">🌅</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">06:30</div><div class="tl-text">Acordar — higiene, café da manhã e 10 min sem tela</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">📖</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">07:00 – 09:00</div><div class="tl-text">Bloco de estudo 1 — aula da semana ou adiantamento</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">☕</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">09:00 – 09:20</div><div class="tl-text">Pausa curta — alongar, água, lanche leve</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">✏️</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">09:20 – 11:30</div><div class="tl-text">Bloco de estudo 2 — questões de primeiro contato</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">🍽️</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">11:30 – 13:00</div><div class="tl-text">Almoço + pausa de verdade (sem celular de estudo)</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">🔁</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">13:00 – 13:30</div><div class="tl-text">Revisão diária — MedPlanner ou mentoria (30 min)</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">📚</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">13:30 – 16:00</div><div class="tl-text">Bloco de estudo 3 — simulado ou revisão temática</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">🏃</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">16:00 – 17:00</div><div class="tl-text">Exercício físico ou pausa ativa</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">🛒</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">17:00 – 18:00</div><div class="tl-text">Tarefas domésticas / compras / obrigações do dia</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">🍛</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">18:00 – 19:00</div><div class="tl-text">Jantar + descompressão — conversa, música, leve</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">🎮</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">19:00 – 20:30</div><div class="tl-text">Lazer livre — série, jogo, amigos (até 1 h 30)</div></div>
+      </div>
+      <div class="tl-item" onclick="toggleTl(this)">
+        <div class="tl-left"><div class="tl-dot">🌙</div><div class="tl-line"></div></div>
+        <div class="tl-right"><div class="tl-time">22:00</div><div class="tl-text">Apagar telas — preparar para dormir bem</div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div class="motive">
+  <span class="motive-icon">🚀</span>
+  <p class="motive-text"><strong>Semana planejada é semana organizada.</strong> Equilíbrio entre estudo, casa e descanso é o que sustenta o rendimento a longo prazo. Vai com calma e consistência!</p>
+</div>
+
+<script>
+  // ── DATE ──
+  const days = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+  const months = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const now = new Date();
+  document.getElementById('today-badge').textContent = 'Hoje: ' + days[now.getDay()];
+  const mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  document.getElementById('week-range').textContent =
+    mon.getDate() + ' ' + months[mon.getMonth()] + ' – ' + sun.getDate() + ' ' + months[sun.getMonth()] + ' de ' + sun.getFullYear();
+
+  // ── TABS ──
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelector('[data-tab="' + tab + '"]').classList.add('active');
+    document.getElementById('panel-' + tab).classList.add('active');
+  }
+
+  // ── CHECKLIST ITEMS ──
+  function toggleItem(item) {
+    item.classList.toggle('done');
+    updateAll();
+  }
+
+  document.querySelectorAll('.item').forEach(item => {
+    item.addEventListener('click', () => toggleItem(item));
+  });
+
+  // ── TIMELINE ──
+  function toggleTl(el) {
+    el.classList.toggle('done');
+    updateAll();
+  }
+
+  // ── MARKET ADD ──
+  function addMarketItem() {
+    const input = document.getElementById('market-input');
+    const text = input.value.trim();
+    if (!text) return;
+    const list = document.getElementById('market-list');
+    const label = document.createElement('label');
+    label.className = 'item';
+    label.innerHTML = `<span class="chk"><svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="item-body"><span class="item-label">${text}</span></span>`;
+    label.addEventListener('click', () => toggleItem(label));
+    list.appendChild(label);
+    input.value = '';
+    updateAll();
+  }
+  document.getElementById('market-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addMarketItem();
+  });
+
+  // ── PROGRESS ──
+  function updateAll() {
+    // per section mini-bars
+    document.querySelectorAll('.sec-card').forEach(card => {
+      const all = card.querySelectorAll('.item, .tl-item').length;
+      const done = card.querySelectorAll('.item.done, .tl-item.done').length;
+      const fill = card.querySelector('.sec-mini-fill');
+      if (fill && all > 0) fill.style.width = Math.round(done / all * 100) + '%';
+    });
+
+    // per-tab counts
+    const tabs = {study: '#panel-study', home: '#panel-home', rest: '#panel-rest', routine: '#panel-routine'};
+    for (const [k, sel] of Object.entries(tabs)) {
+      const panel = document.querySelector(sel);
+      const all  = panel.querySelectorAll('.item, .tl-item').length;
+      const done = panel.querySelectorAll('.item.done, .tl-item.done').length;
+      document.getElementById('tc-' + k).textContent = done + '/' + all;
+    }
+
+    // global ring
+    const allItems = document.querySelectorAll('.item, .tl-item').length;
+    const doneItems = document.querySelectorAll('.item.done, .tl-item.done').length;
+    const pct = allItems ? Math.round(doneItems / allItems * 100) : 0;
+    const circ = 2 * Math.PI * 22; // 138.2
+    document.getElementById('gp-fill').style.strokeDashoffset = circ - (circ * pct / 100);
+    document.getElementById('gp-pct').textContent = pct + '%';
+    document.getElementById('gp-label').textContent =
+      doneItems === 0 ? 'Nenhuma tarefa concluída ainda' :
+      doneItems === allItems ? '🎉 Semana 100% concluída!' :
+      doneItems + ' de ' + allItems + ' tarefas concluídas';
+    document.getElementById('gp-sub').textContent =
+      doneItems === allItems ? 'Parabéns! Você deu conta de tudo 🚀' :
+      'Marque os itens conforme avança no dia';
+
+    // ring color by pct
+    const fill = document.getElementById('gp-fill');
+    fill.style.stroke = pct === 100 ? '#4ade80' : pct >= 60 ? '#f59e0b' : '#4f46e5';
+  }
+
+  // ── RESET ──
+  function resetAll() {
+    document.querySelectorAll('.item.done, .tl-item.done').forEach(el => el.classList.remove('done'));
+    updateAll();
+  }
+
+  updateAll();
+</script>
+</body>
+</html>
